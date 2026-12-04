@@ -28,6 +28,30 @@ your `pom.xml`
 where `x.y.z` is the version of the library and `platform` is one of `linux_64`, `windows_64`, or `osx_arm64`. If no
 `classifier` is specified, the library will include binaries for all platforms.
 
+### Native Libraries and SDP Support
+
+All native libraries are built with semidefinite programming (SDP) support. The BLAS/LAPACK implementation used for
+SDPs depends on the platform and library:
+
+| Platform     | Library                                 | BLAS/LAPACK                                  |
+|--------------|-----------------------------------------|----------------------------------------------|
+| `linux_64`   | `libclarabel_c.so` (default)            | OpenBLAS, linked dynamically                 |
+| `linux_64`   | `libclarabel_c_mkl.so`                  | Intel MKL (sequential), linked statically    |
+| `windows_64` | `clarabel_c.dll` (default)              | OpenBLAS, linked dynamically                 |
+| `windows_64` | `clarabel_c_mkl.dll`                    | Intel MKL (sequential), linked statically    |
+| `osx_arm64`  | `libclarabel_c.dylib` (default)         | Apple Accelerate framework                   |
+
+The default `clarabel_c` library on Linux and Windows requires OpenBLAS to be installed at runtime:
+
+- Linux: install the OpenBLAS shared library, e.g., `sudo apt-get install libopenblas0` on Debian/Ubuntu or
+  `sudo dnf install openblas` on Fedora/RHEL (provides `libopenblas.so.0`).
+- Windows: download `OpenBLAS-<version>-x64.zip` from the
+  [OpenBLAS releases page](https://github.com/OpenMathLib/OpenBLAS/releases) and add its `bin` directory (containing
+  `libopenblas.dll`) to the `PATH`.
+
+The `clarabel_c_mkl` library has no runtime dependencies. On Linux and Windows, the MKL Pardiso linear solver is
+available in both libraries; it loads `libmkl_rt` dynamically when selected.
+
 ## Build
 
 ## Release

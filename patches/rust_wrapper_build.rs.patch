@@ -1,0 +1,23 @@
+diff --git a/rust_wrapper/build.rs b/rust_wrapper/build.rs
+new file mode 100644
+index 0000000..79b1f32
+--- /dev/null
++++ b/rust_wrapper/build.rs
+@@ -0,0 +1,17 @@
++// Dynamically link an external BLAS/LAPACK library, e.g. OpenBLAS, when Clarabel is built
++// with the generic `sdp` feature (blas/lapack source unspecified).
++//
++//   CLARABEL_BLAS_LIB      name of the library to link, e.g. `openblas` or `libopenblas`
++//   CLARABEL_BLAS_LIB_DIR  optional directory to search for the library
++use std::env;
++
++fn main() {
++    println!("cargo:rerun-if-env-changed=CLARABEL_BLAS_LIB");
++    println!("cargo:rerun-if-env-changed=CLARABEL_BLAS_LIB_DIR");
++    if let Ok(dir) = env::var("CLARABEL_BLAS_LIB_DIR") {
++        println!("cargo:rustc-link-search=native={dir}");
++    }
++    if let Ok(lib) = env::var("CLARABEL_BLAS_LIB") {
++        println!("cargo:rustc-link-lib=dylib={lib}");
++    }
++}
