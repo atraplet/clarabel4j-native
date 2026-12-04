@@ -28,7 +28,7 @@ from [Clarabel.cpp](https://github.com/oxfordcontrol/Clarabel.cpp).
 - **Single Java test class** verifying native library loading
 - **Native libraries** are built from Clarabel.cpp only via GitHub Actions (`build_natives.yml`), not locally
 - **SDP support / BLAS flavours:** on Linux and Windows the default `clarabel_c` links OpenBLAS dynamically (Cargo
-  features `sdp,blas-src,lapack-src` plus `patches/rust_wrapper_build.rs.patch`, which links the library named by the
+  features `sdp,blas-src,lapack-src` plus `patches/Clarabel.rs_build.rs.patch`, which links the library named by the
   `CLARABEL_BLAS_LIB` env var) and `clarabel_c_mkl` links Intel MKL statically (`sdp-mkl`, sequential threading via
   `patches/Clarabel.rs_Cargo.toml.patch`). On macOS `clarabel_c` uses Accelerate (`sdp-accelerate`)
 - **Patches** in `patches/` are applied to the Clarabel.cpp checkout (including its `Clarabel.rs` submodule) with
