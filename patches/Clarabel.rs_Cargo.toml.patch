@@ -1,0 +1,13 @@
+diff --git a/Clarabel.rs/Cargo.toml b/Clarabel.rs/Cargo.toml
+index 2b3d359..2c1f6eb 100644
+--- a/Clarabel.rs/Cargo.toml
++++ b/Clarabel.rs/Cargo.toml
+@@ -119,7 +119,7 @@ optional = true
+ 
+ [dependencies.intel-mkl-src]
+ version = "0.8.1"
+-features = ["mkl-static-lp64-iomp"]
++features = ["mkl-static-lp64-seq"]
+ optional = true
+ 
+ [dependencies.netlib-src]

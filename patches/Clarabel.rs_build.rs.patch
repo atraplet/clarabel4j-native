@@ -1,0 +1,32 @@
+diff --git a/Clarabel.rs/build.rs b/Clarabel.rs/build.rs
+index 69985c3..e2ca0d1 100644
+--- a/Clarabel.rs/build.rs
++++ b/Clarabel.rs/build.rs
+@@ -11,6 +11,7 @@ macro_rules! printinfo {
+ 
+ fn main() -> Result<(), Box<dyn Error>> {
+     config_python_blas();
++    config_external_blas();
+ 
+     #[cfg(feature = "buildinfo")]
+     config_build_info()?;
+@@ -60,3 +61,19 @@ fn config_python_blas() {
+         printinfo!("Python: compiling with local blas/lapack libraries");
+     }
+ }
++
++// Dynamically link an external BLAS/LAPACK library, e.g. OpenBLAS, when built with the
++// generic `sdp` feature and no blas/lapack source selected.
++//
++//   CLARABEL_BLAS_LIB      name of the library to link, e.g. `openblas` or `libopenblas`
++//   CLARABEL_BLAS_LIB_DIR  optional directory to search for the library
++fn config_external_blas() {
++    println!("cargo:rerun-if-env-changed=CLARABEL_BLAS_LIB");
++    println!("cargo:rerun-if-env-changed=CLARABEL_BLAS_LIB_DIR");
++    if let Ok(dir) = std::env::var("CLARABEL_BLAS_LIB_DIR") {
++        println!("cargo:rustc-link-search=native={dir}");
++    }
++    if let Ok(lib) = std::env::var("CLARABEL_BLAS_LIB") {
++        println!("cargo:rustc-link-lib=dylib={lib}");
++    }
++}
