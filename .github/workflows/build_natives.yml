@@ -7,6 +7,11 @@ env:
   LIB_NAME: clarabel_c
   LIB_VERSION: v0.11.1
   REPOSITORY: oxfordcontrol/Clarabel.cpp
+  OPENBLAS_VERSION: 0.3.34
+  # Default library (clarabel_c): SDP support with OpenBLAS, linked dynamically
+  FEATURES_OPENBLAS: faer-sparse,pardiso-mkl,sdp,blas-src,lapack-src
+  # Alternative library (clarabel_c_mkl): SDP support with Intel MKL, linked statically
+  FEATURES_MKL: faer-sparse,pardiso-mkl,sdp-mkl
 
 jobs:
   build-linux:
@@ -23,50 +28,102 @@ jobs:
         with:
           sparse-checkout: patches
           path: this-repo
-      - name: Build
+      - &apply_patches
+        name: Apply patches
+        shell: bash
+        run: git apply -v this-repo/patches/*.patch
+      - name: Install OpenBLAS
+        run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
+      - name: Build OpenBLAS library
+        shell: bash
+        env:
+          CLARABEL_BLAS_LIB: openblas
+        run: |
+          cmake -DCMAKE_BUILD_TYPE=Release -DCLARABEL_CARGO_FEATURES="$FEATURES_OPENBLAS" -G "Unix Makefiles" \
+            -S ./ -B ./build-openblas
+          cmake --build ./build-openblas --target libclarabel_c
+          mkdir -p dist
+          cp rust_wrapper/target/release/lib$LIB_NAME.so dist/lib$LIB_NAME.so
+      - name: Build MKL library
         shell: bash
         run: |
-          git apply this-repo/patches/*.patch
-          cmake -DCMAKE_BUILD_TYPE=Release -DCLARABEL_CARGO_FEATURES="faer-sparse,pardiso-mkl" -G "Unix Makefiles" \
-            -S ./ -B ./build
-          cmake --build ./build --target libclarabel_c
-      - name: Upload library
+          cmake -DCMAKE_BUILD_TYPE=Release -DCLARABEL_CARGO_FEATURES="$FEATURES_MKL" -G "Unix Makefiles" \
+            -S ./ -B ./build-mkl
+          cmake --build ./build-mkl --target libclarabel_c
+          cp rust_wrapper/target/release/lib$LIB_NAME.so dist/lib${LIB_NAME}_mkl.so
+      - name: Check libraries
+        shell: bash
+        run: |
+          ldd dist/*.so
+          # OpenBLAS must be linked dynamically
+          ldd dist/lib$LIB_NAME.so | grep -q libopenblas
+          # MKL must be linked statically (intel-mkl-src silently links nothing if the MKL download fails)
+          if nm -D --undefined-only dist/lib${LIB_NAME}_mkl.so | grep -qwE 'dgemm_|dsyevr_'; then
+            echo "BLAS/LAPACK symbols unresolved in lib${LIB_NAME}_mkl.so" && exit 1
+          fi
+      - name: Upload libraries
         uses: actions/upload-artifact@v7
         with:
-          name: lib${{ env.LIB_NAME }}.so
-          path: rust_wrapper/target/release/lib${{ env.LIB_NAME }}.so
+          name: natives-linux_64
+          path: dist/
 
   build-windows:
     runs-on: windows-latest
     steps:
       - *checkout_lib
       - *checkout_patches
-      - name: Build
+      - *apply_patches
+      - name: Download OpenBLAS
         shell: bash
         run: |
-          git apply this-repo/patches/*.patch
-          cmake -DCLARABEL_CARGO_FEATURES="faer-sparse,pardiso-mkl" -DCMAKE_BUILD_TYPE=Release \
-            -G "Visual Studio 18 2026" -S ./ -B ./build
-          cmake --build ./build --config Release --target libclarabel_c
-      - name: Upload library
+          curl -fsSL -o openblas.zip \
+            https://github.com/OpenMathLib/OpenBLAS/releases/download/v$OPENBLAS_VERSION/OpenBLAS-$OPENBLAS_VERSION-x64.zip
+          7z x -y -oopenblas openblas.zip > /dev/null
+      - name: Build OpenBLAS library
+        shell: bash
+        run: |
+          export CLARABEL_BLAS_LIB=libopenblas
+          export CLARABEL_BLAS_LIB_DIR="$(cygpath -w "$PWD/openblas/lib")"
+          cmake -DCLARABEL_CARGO_FEATURES="$FEATURES_OPENBLAS" -DCMAKE_BUILD_TYPE=Release \
+            -G "Visual Studio 18 2026" -S ./ -B ./build-openblas
+          cmake --build ./build-openblas --config Release --target libclarabel_c
+          mkdir -p dist
+          cp rust_wrapper/target/release/$LIB_NAME.dll dist/$LIB_NAME.dll
+      - name: Build MKL library
+        shell: bash
+        run: |
+          cmake -DCLARABEL_CARGO_FEATURES="$FEATURES_MKL" -DCMAKE_BUILD_TYPE=Release \
+            -G "Visual Studio 18 2026" -S ./ -B ./build-mkl
+          cmake --build ./build-mkl --config Release --target libclarabel_c
+          cp rust_wrapper/target/release/$LIB_NAME.dll dist/${LIB_NAME}_mkl.dll
+      - name: Check libraries
+        shell: bash
+        run: objdump -p dist/*.dll | grep -E "^dist|DLL Name" || echo "objdump not available"
+      - name: Upload libraries
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ env.LIB_NAME }}.dll
-          path: rust_wrapper/target/release/${{ env.LIB_NAME }}.dll
+          name: natives-windows_64
+          path: dist/
 
   build-macos:
     runs-on: macos-latest
     steps:
       - *checkout_lib
       - *checkout_patches
-      - name: Build
+      - *apply_patches
+      - name: Build Accelerate library
         shell: bash
         run: |
-          git apply this-repo/patches/*.patch
-          cmake -DCMAKE_BUILD_TYPE=Release -DCLARABEL_CARGO_FEATURES="faer-sparse" -G Xcode -S ./ -B ./build
+          cmake -DCMAKE_BUILD_TYPE=Release -DCLARABEL_CARGO_FEATURES="faer-sparse,sdp-accelerate" -G Xcode \
+            -S ./ -B ./build
           cmake --build ./build --config Release --target libclarabel_c
-      - name: Upload library
+          mkdir -p dist
+          cp rust_wrapper/target/release/lib$LIB_NAME.dylib dist/lib$LIB_NAME.dylib
+      - name: Check libraries
+        shell: bash
+        run: otool -L dist/*.dylib
+      - name: Upload libraries
         uses: actions/upload-artifact@v7
         with:
-          name: lib${{ env.LIB_NAME }}.dylib
-          path: rust_wrapper/target/release/lib${{ env.LIB_NAME }}.dylib
+          name: natives-osx_arm64
+          path: dist/

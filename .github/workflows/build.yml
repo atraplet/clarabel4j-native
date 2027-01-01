@@ -12,10 +12,11 @@ permissions:
 
 env:
   LIB_NAME: clarabel_c
+  OPENBLAS_VERSION: 0.3.34
 
 jobs:
   build-natives:
-    uses: atraplet/clarabel4j-native/.github/workflows/build_natives.yml@master
+    uses: ./.github/workflows/build_natives.yml
 
   build:
     strategy:
@@ -26,6 +27,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/download-libs-and-detect-jdk
+      - name: Install OpenBLAS runtime (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libopenblas0
+      - name: Install OpenBLAS runtime (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/openblas.zip" \
+            https://github.com/OpenMathLib/OpenBLAS/releases/download/v$OPENBLAS_VERSION/OpenBLAS-$OPENBLAS_VERSION-x64.zip
+          7z x -y -o"$RUNNER_TEMP/openblas" "$RUNNER_TEMP/openblas.zip" > /dev/null
+          cygpath -w "$RUNNER_TEMP/openblas/bin" >> "$GITHUB_PATH"
       - name: Set up JDK
         uses: actions/setup-java@v6
         with:

@@ -2,20 +2,20 @@ name: 'Download libs and detect JDK'
 runs:
   using: 'composite'
   steps:
-    - name: Download Linux library
+    - name: Download Linux libraries
       uses: actions/download-artifact@v6
       with:
-        name: lib${{ env.LIB_NAME }}.so
+        name: natives-linux_64
         path: src/main/resources/natives/linux_64
-    - name: Download Windows library
+    - name: Download Windows libraries
       uses: actions/download-artifact@v6
       with:
-        name: ${{ env.LIB_NAME }}.dll
+        name: natives-windows_64
         path: src/main/resources/natives/windows_64
-    - name: Download Mac OS library
+    - name: Download Mac OS libraries
       uses: actions/download-artifact@v6
       with:
-        name: lib${{ env.LIB_NAME }}.dylib
+        name: natives-osx_arm64
         path: src/main/resources/natives/osx_arm64
     - name: Get JDK version from Maven project
       shell: bash
